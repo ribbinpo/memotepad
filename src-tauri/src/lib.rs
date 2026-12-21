@@ -291,6 +291,41 @@ fn make_panel(win: &tauri::WebviewWindow) {
     }
 }
 
+/// Pull the window fully onto its screen's work area (the part not covered by
+/// the menu bar or Dock): shrink it if it's taller/wider than the screen, then
+/// slide it inside. Restored geometry from a bigger or since-unplugged display,
+/// or a drag past an edge, otherwise leaves the header or toolbar unreachable.
+#[cfg(desktop)]
+fn fit_to_work_area(win: &tauri::WebviewWindow) {
+    use tauri::{PhysicalPosition, PhysicalSize};
+    let Some(monitor) = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten())
+    else {
+        return;
+    };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else {
+        return;
+    };
+    let area = monitor.work_area();
+    let (ax, ay) = (area.position.x, area.position.y);
+    let (aw, ah) = (area.size.width, area.size.height);
+
+    let w = size.width.min(aw);
+    let h = size.height.min(ah);
+    let x = pos.x.clamp(ax, ax + (aw - w) as i32);
+    let y = pos.y.clamp(ay, ay + (ah - h) as i32);
+
+    if (w, h) != (size.width, size.height) {
+        let _ = win.set_size(PhysicalSize::new(w, h));
+    }
+    if (x, y) != (pos.x, pos.y) {
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
 /// Bring the note to the front and focus it.
 #[cfg(desktop)]
 pub(crate) fn show_window(app: &AppHandle) {
@@ -298,12 +333,16 @@ pub(crate) fn show_window(app: &AppHandle) {
     {
         use tauri_nspanel::ManagerExt;
         if let Ok(panel) = app.get_webview_panel("main") {
+            if let Some(win) = app.get_webview_window("main") {
+                fit_to_work_area(&win);
+            }
             apply_panel_spaces_behaviour(&panel);
             panel.show();
             return;
         }
     }
     if let Some(win) = app.get_webview_window("main") {
+        fit_to_work_area(&win);
         let _ = win.show();
         let _ = win.set_focus();
     }
@@ -320,6 +359,9 @@ fn toggle_window(app: &AppHandle) {
             if panel.is_visible() {
                 panel.order_out(None);
             } else {
+                if let Some(win) = app.get_webview_window("main") {
+                    fit_to_work_area(&win);
+                }
                 apply_panel_spaces_behaviour(&panel);
                 panel.show();
             }
@@ -332,6 +374,7 @@ fn toggle_window(app: &AppHandle) {
         if visible && focused {
             let _ = win.hide();
         } else {
+            fit_to_work_area(&win);
             let _ = win.show();
             let _ = win.set_focus();
         }
@@ -435,6 +478,8 @@ pub fn run() {
                 // the desktop it was first opened on (Raycast-style).
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.set_visible_on_all_workspaces(true);
+                    // window-state has restored the saved geometry by now.
+                    fit_to_work_area(&win);
 
                     // A regular window activates the app when shown, which yanks macOS out
                     // of another app's fullscreen Space instead of overlaying it. Turning the

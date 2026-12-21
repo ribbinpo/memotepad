@@ -51,7 +51,7 @@ Once installed, memotepad keeps itself current: it checks for new versions in th
 - **Export** — copy the current note to your Downloads folder (`⌘⇧E`) and reveal it in Finder.
 - **Auto-save** — every keystroke is debounced and written to disk; nothing to save manually.
 - **Plain-text storage** — notes are just Markdown files in your app-data folder. No lock-in, no database.
-- **Manual & snap resizing** — drag any edge/corner to resize, or snap to preset sizes with `⌘1`–`⌘3`.
+- **Manual & snap resizing** — drag any edge/corner to resize, or snap to the screen with `⌘1`–`⌘3` (left column, centered, right column).
 - **Adjustable translucency** — dial the panel's opacity up or down with `⌘+` / `⌘-`.
 - **Remembers its place** — window size and position persist between launches.
 - **Light & dark mode** — follows the system appearance automatically.
@@ -68,7 +68,7 @@ Once installed, memotepad keeps itself current: it checks for new versions in th
 | `⌘⇧E` | Export the current note to Downloads |
 | `↑` / `↓` · `↵` | Navigate / run the highlighted row (in a panel) |
 | `⌘⌫` | Delete the selected note (in the browse palette) |
-| `⌘1` · `⌘2` · `⌘3` | Snap to compact / default / large size |
+| `⌘1` · `⌘2` · `⌘3` | Snap to left column (full height) / center / right column (full height) |
 | `⌘+` / `⌘-` | Increase / decrease opacity |
 | `Esc` | Close the panel, or hide the window |
 

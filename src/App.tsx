@@ -9,7 +9,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, currentMonitor } from "@tauri-apps/api/window";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { LogicalSize, LogicalPosition } from "@tauri-apps/api/dpi";
@@ -585,8 +585,33 @@ function App() {
   const clampOpacity = (v: number) =>
     Math.min(1, Math.max(0.4, Math.round(v * 100) / 100));
 
-  function snapSize(w: number, h: number) {
-    getCurrentWindow().setSize(new LogicalSize(w, h));
+  // ⌘1/2/3 snap the note to a slot on its current screen's work area (menu bar
+  // and Dock excluded): a full-height column at the left or right edge, or a
+  // comfortable centered window. Sizes scale with the screen, clamped to sane
+  // bounds so they look right on both a laptop and a large external display.
+  async function snapTo(slot: "left" | "center" | "right") {
+    const win = getCurrentWindow();
+    const mon = await currentMonitor();
+    if (!mon) return;
+    const s = mon.scaleFactor;
+    const ax = mon.workArea.position.x / s;
+    const ay = mon.workArea.position.y / s;
+    const aw = mon.workArea.size.width / s;
+    const ah = mon.workArea.size.height / s;
+    let x: number, y: number, w: number, h: number;
+    if (slot === "center") {
+      w = Math.min(aw, Math.max(MIN_W, Math.min(760, aw * 0.55)));
+      h = Math.min(ah, Math.max(MIN_H, Math.min(860, ah * 0.8)));
+      x = ax + (aw - w) / 2;
+      y = ay + (ah - h) / 2;
+    } else {
+      w = Math.min(aw, Math.max(MIN_W, Math.min(560, Math.max(380, aw / 3))));
+      h = ah;
+      x = slot === "left" ? ax : ax + aw - w;
+      y = ay;
+    }
+    await win.setSize(new LogicalSize(Math.round(w), Math.round(h)));
+    await win.setPosition(new LogicalPosition(Math.round(x), Math.round(y)));
   }
 
   // Live title for the toolbar — first non-empty line, heading marks stripped.
@@ -632,9 +657,9 @@ function App() {
     { id: "browse", label: "Browse Notes", hint: "⌘P", run: () => openNotes() },
     { id: "mode", label: mode === "edit" ? "Read Mode" : "Edit Mode", hint: "⌘E", run: () => { closeOverlay(); toggleMode(); } },
     { id: "export", label: "Export Note to Downloads", hint: "⌘⇧E", run: () => { closeOverlay(); exportNote(); } },
-    { id: "size1", label: "Compact Size", hint: "⌘1", run: () => { closeOverlay(); snapSize(300, 360); } },
-    { id: "size2", label: "Default Size", hint: "⌘2", run: () => { closeOverlay(); snapSize(360, 440); } },
-    { id: "size3", label: "Large Size", hint: "⌘3", run: () => { closeOverlay(); snapSize(480, 600); } },
+    { id: "size1", label: "Snap Left (Full Height)", hint: "⌘1", run: () => { closeOverlay(); snapTo("left"); } },
+    { id: "size2", label: "Snap Center", hint: "⌘2", run: () => { closeOverlay(); snapTo("center"); } },
+    { id: "size3", label: "Snap Right (Full Height)", hint: "⌘3", run: () => { closeOverlay(); snapTo("right"); } },
     { id: "opac-up", label: "Increase Opacity", hint: "⌘+", run: () => setOpacity((o) => clampOpacity(o + 0.1)) },
     { id: "opac-down", label: "Decrease Opacity", hint: "⌘−", run: () => setOpacity((o) => clampOpacity(o - 0.1)) },
     // Runs in place — the panel stays open so the label can walk through
@@ -753,12 +778,10 @@ function App() {
       setOpacity((o) => clampOpacity(o - 0.1));
       return;
     }
-    // Snap sizes: ⌘1 compact · ⌘2 default · ⌘3 large.
+    // Snap: ⌘1 left column · ⌘2 centered · ⌘3 right column.
     if (mod && (e.key === "1" || e.key === "2" || e.key === "3")) {
       e.preventDefault();
-      if (e.key === "1") snapSize(300, 360);
-      else if (e.key === "2") snapSize(360, 440);
-      else snapSize(480, 600);
+      snapTo(e.key === "1" ? "left" : e.key === "2" ? "center" : "right");
       return;
     }
 
